@@ -6,6 +6,9 @@ CheckTourSession(true);
 // check competition level
 checkFullACL(AclCompetition, 'cExport', AclReadOnly);
 
+// entraîneurs de la compétition (encart « Entraîneurs », ligne ENTRAINEURS du TXT)
+require_once(__DIR__ . '/lib-coaches.php');
+
 if(!empty($_REQUEST['forceLUE'])) {
 	safe_w_sql("update Entries inner join Tournament on ToId=EnTournament set EnIocCode=ToIocCode where EnId=".intval($_REQUEST['forceLUE']));
 	CD_redirect(go_get('forceLUE', '', true));
@@ -36,7 +39,6 @@ if(!empty($_REQUEST['lev'])) {
 		WHERE TiTournament={$_SESSION['TourId']} AND (ItJudge>0 or ItDos>0) AND ItId != 5
 		order by ItDos, ItJudge";
 	$Judges=[];
-	$Coaches=[];
 	$q=safe_r_sql($Select);
 	while($r=safe_fetch($q)) {
 		if(!count($JudgesResp)) {
@@ -47,6 +49,8 @@ if(!empty($_REQUEST['lev'])) {
 	}
 	$File[]="RARBITRES\t".implode("\t", $JudgesResp);
 	$File[]="ARBITRES\t".implode("\t", $Judges);
+	// numéros de licence des entraîneurs saisis dans l'encart « Entraîneurs » de cette page
+	$Coaches=getFrCoachCodes();
 	$File[]="ENTRAINEURS\t".implode("\t", $Coaches);
 
 	$Archers=array();
@@ -374,6 +378,11 @@ function changeLUE(id) {
 }
 </script>');
 
+// encart « Entraîneurs »
+$IncludeJquery=true;
+$IncludeFA=true;
+$JS_SCRIPT[]='<script>var CoachAction='.json_encode($CFG->ROOT_DIR.'Modules/Sets/FR/exports/index-action.php', JSON_UNESCAPED_SLASHES).';</script>';
+$JS_SCRIPT[]='<script src="'.$CFG->ROOT_DIR.'Modules/Sets/FR/exports/index.js?v='.filemtime(__DIR__.'/index.js').'"></script>';
 
 include('Common/Templates/head.php');
 
@@ -390,6 +399,43 @@ echo '<tr>
 		</select></td>
 	</tr>';
 echo '</table>';
+
+// Entraîneurs : leurs numéros de licence vont sur la ligne ENTRAINEURS du fichier TXT
+$CanEditCoaches=hasFullACL(AclCompetition, 'cData', AclReadWrite);
+echo '<br/>';
+echo '<table class="Tabella2">';
+echo '<tr><th colspan="6" class="Title">Entraîneurs</th></tr>';
+echo '<tr>
+	<th>Licence</th>
+	<th>Nom</th>
+	<th>Prénom</th>
+	<th>N° club</th>
+	<th>Club</th>
+	<th></th>
+	</tr>';
+if($CanEditCoaches) {
+	echo '<tr id="CoachNew">
+		<td class="Center"><input type="text" id="CoachNewCode" size="10" maxlength="9" onchange="coachFind(this)"></td>
+		<td class="Center"><input type="text" id="CoachNewFamilyName" maxlength="64"></td>
+		<td class="Center"><input type="text" id="CoachNewGivenName" maxlength="64"></td>
+		<td class="Center"><input type="text" id="CoachNewCoCode" size="8" maxlength="10"></td>
+		<td class="Center"><input type="text" id="CoachNewCoName" maxlength="64"></td>
+		<td class="Center NoWrap">
+			<div class="Button" onclick="coachSearch()" title="Rechercher dans la base des licences"><i class="fa fa-search"></i></div>
+			<div class="Button" onclick="coachAdd()">Ajouter</div>
+			<div class="Button" onclick="coachReset()">Annuler</div>
+		</td>
+		</tr>
+		<tr><td colspan="6" class="Center" id="CoachHint"></td></tr>';
+}
+echo '<tbody id="CoachList">'.renderFrCoachRows($CanEditCoaches).'</tbody>';
+// PDF des arbitres et des entraîneurs (PrnCoaches.php)
+echo '<tr><th colspan="6">Imprimer la liste</th></tr>';
+echo '<tr><td colspan="6" class="Center">
+	<a href="'.$CFG->ROOT_DIR.'Modules/Sets/FR/exports/PrnCoaches.php" class="Link" target="PrintOut" style="display:inline-block; margin:0.5em;"><img src="'.$CFG->ROOT_DIR.'Common/Images/pdf.gif" alt="PDF"><br>Arbitres et entraîneurs</a>
+	</td></tr>';
+echo '</table>';
+echo '<br/>';
 
 echo '<table class="Tabella2">';
 echo '<tr><th colspan="5" class="Title">'.get_text('MenuLM_AthletesDiscrepancies').'</th></tr>';
